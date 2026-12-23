@@ -1,0 +1,575 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Отчёт по лабораторной работе № 6</title><meta name="author" content="Русаков Тимофей Артемович"><style>
+@page {
+  size: A4;
+  margin: 20mm 15mm 19mm 30mm;
+  @bottom-center { content: counter(page); font: 10pt "Times New Roman"; }
+}
+@page :first { @bottom-center { content: none; } }
+* { box-sizing: border-box; }
+body { margin: 0; color: black; font: 14pt/1.49 "Times New Roman", serif; }
+.cover { position: relative; height: 257mm; text-align: center; break-after: page; font: 12pt/14pt "Times New Roman", serif; }
+.cover > div { position: absolute; }
+.institution { top: 0; width: 100%; font-weight: bold; }
+.department { top: 56mm; left: 0; text-align: left; font-weight: bold; line-height: 21pt; }
+.title { top: 100mm; width: 100%; font: bold 14pt/29pt "Times New Roman", serif; }
+.signature { top: 193mm; left: 82.5mm; text-align: left; line-height: 24pt; white-space: nowrap; }
+.city { bottom: 1mm; left: -15mm; width: 100%; }
+h1, h2, h3, h4 { line-height: 1.24; break-after: avoid; margin: 11pt 0 5pt; }
+h1, h2 { font-size: 14pt; }
+h3, h4 { font-size: 13pt; }
+p { margin: 4pt 0 6pt; orphans: 2; widows: 2; }
+main p { text-indent: 12pt; }
+main p:has(> a:only-child) { text-indent: 0; font-size: 12pt; }
+a { color: #23395e; overflow-wrap: anywhere; }
+ul, ol { margin: 3pt 0 7pt; padding-left: 24pt; }
+li p { text-indent: 0; }
+.label { font: bold 11pt/1.3 "Times New Roman", serif; margin: 7pt 0 3pt; break-after: avoid; }
+pre { margin: 0 0 6pt; padding: 5pt 7pt; background: #f3f4f6; border-left: 1pt solid #d5d9de; font: 9.5pt/12pt "Courier New", monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+code { font-family: "Courier New", monospace; font-size: 0.85em; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; line-height: 1.2; margin: 4pt 0 8pt; }
+table.wide { font-size: 8pt; }
+th, td { padding: 3pt; border: 0.5pt solid #c8c8c8; overflow-wrap: anywhere; }
+th { background: #f0f1f3; }
+tr { break-inside: avoid; }
+figure { margin: 7pt 0; text-align: center; break-inside: avoid; }
+figure img { display: block; max-width: 100%; max-height: 212mm; margin: auto; }
+figcaption { font-size: 12pt; margin-top: 5pt; }
+@media screen { body { max-width: 165mm; margin: auto; padding: 20mm 0; } }
+
+@media print { body { print-color-adjust: exact; } }
+</style><body>
+<section class="cover">
+<div class="institution">Министерство образования и науки Российской Федерации<br>
+Федеральное государственное бюджетное образовательное<br>
+учреждение высшего образования<br>
+«Московский государственный технический университет<br>
+имени Н. Э. Баумана<br>
+(национальный исследовательский университет)»<br>
+(МГТУ им. Н. Э. Баумана)</div>
+<div class="department">Факультет «Информатика и системы управления» (ИУ)<br>
+Кафедра «Информационные системы и телекоммуникации» (ИУ3)</div>
+<div class="title">Отчёт<br>по лабораторной работе № 6<br>
+по курсу «Технологии машинного обучения»</div>
+<div class="signature">Выполнил: Русаков Тимофей Артемович<br>Группа: ИУ3С-51Б<br>
+Проверил: Ю. Е. Гапанюк</div>
+<div class="city">Москва, 2026 г.</div>
+</section>
+<main><h1>1 Описание задания</h1>
+<p><strong>Тема работы.</strong> Ансамбли моделей машинного обучения. Часть 2</p>
+
+<p>Цель работы — изучить стекинг и многослойный персептрон и сравнить их на задаче классификации.</p>
+<ol>
+<li>Проверить состав признаков и наличие пропусков в датасете Wine.</li>
+<li>Разделить данные на обучающую и тестовую выборки с помощью <code>train_test_split</code>.</li>
+<li>Обучить стекинг и многослойный персептрон на обучающей выборке.</li>
+<li>Сравнить модели на общей тестовой выборке по доле верных ответов.</li>
+</ol>
+<p><a href="https://github.com/ugapanyuk/courses_current/wiki/LAB_TMO_ENSEMBLES_2">Задание преподавателя</a></p>
+
+<h1>2 Текст программы и результаты выполнения</h1>
+<h2>1. Данные и предобработка</h2>
+<p>Используем тот же Wine, что и в лабораторной № 5. По 13 количественным характеристикам каждого из 178 образцов определяем его принадлежность к одному из трёх классов. Проверим, есть ли пропуски и категориальные признаки.</p>
+
+<h3>Фрагмент 1 — Данные и предобработка</h3>
+<div class="label">Код:</div>
+<pre>import matplotlib.pyplot as plt
+import pandas as pd
+from IPython.display import display
+from sklearn.datasets import load_wine
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier, StackingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.neural_network import MLPClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+wine = load_wine(as_frame=True)
+X, y = wine.data, wine.target
+class_names = dict(enumerate(wine.target_names))
+
+print(f&#x27;Образцов: {len(X)}. Признаков: {X.shape[1]}.&#x27;)
+print(f&#x27;Пропуски в признаках: {X.isna().sum().sum()}.&#x27;)
+print(f&#x27;Пропуски в целевой переменной: {y.isna().sum()}.&#x27;)
+print(f&#x27;Нечисловые признаки: {X.select_dtypes(exclude=&quot;number&quot;).shape[1]}.&#x27;)
+display(X.head())
+display(y.map(class_names).value_counts().sort_index().rename(&#x27;Число образцов&#x27;).to_frame())</pre>
+<div class="label">Результат выполнения:</div>
+<pre>Образцов: 178. Признаков: 13.
+Пропуски в признаках: 0.
+Пропуски в целевой переменной: 0.
+Нечисловые признаки: 0.</pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table class="wide">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>alcohol</th>
+      <th>malic_acid</th>
+      <th>ash</th>
+      <th>alcalinity_of_ash</th>
+      <th>magnesium</th>
+      <th>total_phenols</th>
+      <th>flavanoids</th>
+      <th>nonflavanoid_phenols</th>
+      <th>proanthocyanins</th>
+      <th>color_intensity</th>
+      <th>hue</th>
+      <th>od280/od315_of_diluted_wines</th>
+      <th>proline</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>14.23</td>
+      <td>1.71</td>
+      <td>2.43</td>
+      <td>15.6</td>
+      <td>127.0</td>
+      <td>2.80</td>
+      <td>3.06</td>
+      <td>0.28</td>
+      <td>2.29</td>
+      <td>5.64</td>
+      <td>1.04</td>
+      <td>3.92</td>
+      <td>1065.0</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>13.20</td>
+      <td>1.78</td>
+      <td>2.14</td>
+      <td>11.2</td>
+      <td>100.0</td>
+      <td>2.65</td>
+      <td>2.76</td>
+      <td>0.26</td>
+      <td>1.28</td>
+      <td>4.38</td>
+      <td>1.05</td>
+      <td>3.40</td>
+      <td>1050.0</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>13.16</td>
+      <td>2.36</td>
+      <td>2.67</td>
+      <td>18.6</td>
+      <td>101.0</td>
+      <td>2.80</td>
+      <td>3.24</td>
+      <td>0.30</td>
+      <td>2.81</td>
+      <td>5.68</td>
+      <td>1.03</td>
+      <td>3.17</td>
+      <td>1185.0</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>14.37</td>
+      <td>1.95</td>
+      <td>2.50</td>
+      <td>16.8</td>
+      <td>113.0</td>
+      <td>3.85</td>
+      <td>3.49</td>
+      <td>0.24</td>
+      <td>2.18</td>
+      <td>7.80</td>
+      <td>0.86</td>
+      <td>3.45</td>
+      <td>1480.0</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>13.24</td>
+      <td>2.59</td>
+      <td>2.87</td>
+      <td>21.0</td>
+      <td>118.0</td>
+      <td>2.80</td>
+      <td>2.69</td>
+      <td>0.39</td>
+      <td>1.82</td>
+      <td>4.32</td>
+      <td>1.04</td>
+      <td>2.93</td>
+      <td>735.0</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Число образцов</th>
+    </tr>
+    <tr>
+      <th>target</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>class_0</th>
+      <td>59</td>
+    </tr>
+    <tr>
+      <th>class_1</th>
+      <td>71</td>
+    </tr>
+    <tr>
+      <th>class_2</th>
+      <td>48</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>В признаках нет пропусков и категориальных столбцов, поэтому заполнение и кодирование не требуются. Для многослойного персептрона стандартизируем признаки. Средние значения и стандартные отклонения вычислим на обучающей части внутри <code>Pipeline</code>. При прогнозировании к тестовым данным применятся те же параметры.</p>
+
+<h2>2. Разделение выборки</h2>
+<p>Оставим около 25% образцов для теста. Стратификация сохраняет пропорции классов в обеих частях с учётом округления. Фиксируем начальное значение генератора случайных чисел для воспроизводимости.</p>
+
+<h3>Фрагмент 2 — Разделение выборки</h3>
+<div class="label">Код:</div>
+<pre>random_state = 42
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, stratify=y, random_state=random_state
+)
+
+split_counts = pd.DataFrame({
+    &#x27;Обучение&#x27;: y_train.map(class_names).value_counts(),
+    &#x27;Тест&#x27;: y_test.map(class_names).value_counts(),
+}).sort_index()
+split_counts.loc[&#x27;Всего&#x27;] = [len(y_train), len(y_test)]
+display(split_counts)</pre>
+<div class="label">Результат выполнения:</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Обучение</th>
+      <th>Тест</th>
+    </tr>
+    <tr>
+      <th>target</th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>class_0</th>
+      <td>44</td>
+      <td>15</td>
+    </tr>
+    <tr>
+      <th>class_1</th>
+      <td>53</td>
+      <td>18</td>
+    </tr>
+    <tr>
+      <th>class_2</th>
+      <td>36</td>
+      <td>12</td>
+    </tr>
+    <tr>
+      <th>Всего</th>
+      <td>133</td>
+      <td>45</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2>3. Стекинг и многослойный персептрон</h2>
+<p><strong>Стекинг.</strong> Базовые модели — случайный лес и градиентный бустинг с параметрами из лабораторной № 5. Внутри обучающей выборки проводим стратифицированное разбиение на пять блоков. Для каждого блока базовые модели обучаются на остальных четырёх и предсказывают вероятности классов для отложенных объектов. По этим вероятностям обучаем метамодель — логистическую регрессию. Для прогнозирования на тесте базовые модели переобучаются на всей обучающей выборке.</p>
+<p><strong>Многослойный персептрон.</strong> Используем один скрытый слой из 16 нейронов с активацией ReLU и оптимизатор L-BFGS, подходящий для небольшого набора данных. На выходе модель оценивает вероятности трёх классов. Параметры обеих моделей задаём до оценки на тесте.</p>
+
+<h3>Фрагмент 3 — Стекинг и многослойный персептрон</h3>
+<div class="label">Код:</div>
+<pre>stacking = StackingClassifier(
+    estimators=[
+        (&#x27;forest&#x27;, RandomForestClassifier(n_estimators=100, random_state=random_state)),
+        (&#x27;boosting&#x27;, GradientBoostingClassifier(n_estimators=100, random_state=random_state)),
+    ],
+    final_estimator=LogisticRegression(max_iter=1000),
+    stack_method=&#x27;predict_proba&#x27;,
+    cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state),
+)
+
+perceptron = make_pipeline(
+    StandardScaler(),
+    MLPClassifier(
+        hidden_layer_sizes=(16,), activation=&#x27;relu&#x27;, solver=&#x27;lbfgs&#x27;,
+        max_iter=1000, random_state=random_state,
+    ),
+)
+
+models = {&#x27;Стекинг&#x27;: stacking, &#x27;Персептрон&#x27;: perceptron}
+predictions = {}
+for name, model in models.items():
+    model.fit(X_train, y_train)
+    predictions[name] = model.predict(X_test)</pre>
+<h2>4. Сравнение качества</h2>
+<p>Accuracy — доля тестовых образцов, класс которых модель определила верно. Размеры классов сопоставимы, поэтому эта метрика позволяет сравнить общую частоту правильных ответов.</p>
+
+<h3>Фрагмент 4 — Сравнение качества</h3>
+<div class="label">Код:</div>
+<pre>accuracy = pd.Series(
+    {name: accuracy_score(y_test, predicted) for name, predicted in predictions.items()},
+    name=&#x27;Accuracy&#x27;,
+).sort_values(ascending=False)
+
+scores = accuracy.to_frame()
+scores[&#x27;Верных ответов&#x27;] = (accuracy * len(y_test)).round().astype(int)
+display(scores.style.format({&#x27;Accuracy&#x27;: &#x27;{:.2%}&#x27;}))
+
+fig, ax = plt.subplots(figsize=(8, 3.4))
+bars = ax.barh(accuracy.index, accuracy * 100, color=&#x27;#316c90&#x27;)
+ax.invert_yaxis()
+ax.set_xlim(0, 110)
+ax.set_xticks(range(0, 101, 20))
+ax.set_xlabel(&#x27;Доля верных ответов, %&#x27;)
+ax.set_title(&#x27;Качество классификации на тестовой выборке&#x27;)
+ax.bar_label(bars, labels=[f&#x27;{score:.1%}&#x27; for score in accuracy], padding=4)
+fig.tight_layout()
+plt.show()</pre>
+<div class="label">Результат выполнения:</div>
+<style type="text/css">
+</style>
+<table id="T_5b562">
+  <thead>
+    <tr>
+      <th class="blank level0" >&nbsp;</th>
+      <th id="T_5b562_level0_col0" class="col_heading level0 col0" >Accuracy</th>
+      <th id="T_5b562_level0_col1" class="col_heading level0 col1" >Верных ответов</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th id="T_5b562_level0_row0" class="row_heading level0 row0" >Стекинг</th>
+      <td id="T_5b562_row0_col0" class="data row0 col0" >97.78%</td>
+      <td id="T_5b562_row0_col1" class="data row0 col1" >44</td>
+    </tr>
+    <tr>
+      <th id="T_5b562_level0_row1" class="row_heading level0 row1" >Персептрон</th>
+      <td id="T_5b562_row1_col0" class="data row1 col0" >97.78%</td>
+      <td id="T_5b562_row1_col1" class="data row1 col1" >44</td>
+    </tr>
+  </tbody>
+</table>
+
+<figure><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAxYAAAFKCAYAAACAbckCAAAAOnRFWHRTb2Z0d2FyZQBNYXRwbG90bGliIHZlcnNpb24zLjExLjIsIGh0dHBzOi8vbWF0cGxvdGxpYi5vcmcvgI3uAAAAAAlwSFlzAAAPYQAAD2EBqD+naQAANo9JREFUeJzt3Qm8TPX/x/HvtZOdkCUkKltSSVFUSvJLdknSQlopWmxRSSlkq6QoJVL000KEUCqVkqIkLUKSsu/r+T/e3///zH9m7ty5M/d7uXfufT0fj3HdM2fO+c73zLnz/Zzv5/s9SZ7neQYAAAAAHORweTEAAAAAEFgAAAAASBf0WAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAIEv4559/TMmSJc2KFSvMoUOHzFtvvWXOOOMMk1kdOHDA7N+/P6OLAaQbAgsAQMANN9xgypcvT40gIZ188snmqaeeMi1btjSFCxc2Q4YMMRMmTDCZxYwZM2zZKlWqZPLnz28fTz75ZEYXC0g3BBZAAho6dKhJSkoyX3/9dbLnpk+fbnLnzm0uvPBCs2vXrgwpHwBklFtvvdWsW7fO9gZ899135uKLL87wg3Hs2DHTsWNHc91115nKlSubyZMnm59++sns27fPPPbYYxldPCDd5Eq/TQHIaG+++aa94lyvXj0zZ84ce8UOAJCxxo4da9Oy3n77bdtjAWRV9FgAWcQbb7xhOnXqZC644AIzd+5cggoAyATUW6Fe5uuvv56gAlkegQWQBUydOtV07tzZXHTRRTaoKFSoUMjzo0aNsqlT/kM9GY0aNbK9GsGUW3/TTTeFLFu1apV9zeuvvx6y/IcffjDt2rWzOc158+Y1Z511lhkzZkyysun16v4vU6aMKVCggKlbt6559dVXjed5tncluFyRHgsWLLDbuf3220OWFyxY0Jxzzjlm0qRJyfa5cOFCc+mll9p60D4VbP33v/9NtR61Dw38DPb+++/b93fHHXfYMgfLly9fxDK/8847cdd9anUV6zqR3oPSLZTTHek4PvPMM6Zs2bKmSJEipm/fviG9XxUqVLB1qNQSbSO1ukppP7HWa6x1pe0VLVo0Wf1t3LjRvk7bSc+yRqu/cPGULZ7PRrB4zpuMOFdjPQfT+5xOj2MXS3lSOsbBGjdubBo2bGj/v379erN582Zbr+qtOOWUU+zYCtf3qjJs377dpljp/C1evLi5+eabzbZt29L8dy3WzwqQEgILIMHpy/LGG280NWvWtA0SfRmGu/fee+2Xhx5Hjx41K1eutF9q1157rVm+fHnc+/zqq69sutXhw4fNJ598Yv79918zePBg8/DDD5s+ffoE1lu6dKldT19+KptmbHnllVfM4sWLzdq1a23Z/XLpoS/Hnj17hixr0qRJYHt63l++adMmG0zpi3TJkiUhX5hXXHGFqVixom0o/frrr7ax1qZNGzN+/Pi43qcCBL2ue/fuZty4cbaxEa1u9X7TWvep1VWs60TyyCOP2IZtuNdee8089NBDNsd7w4YNtsEze/Zs2zCZN2+e+f77782sWbPsMjVAUpPSfmKt1/T+nKZHWeNdNx5pfb/xnDcZca7Gcw4e73M63mMXS3nipTqV4cOH28/6p59+aoONtm3bmltuucU88cQTaX6vChpURp2/SrNScNe0aVN7vOM9/2L9rABReQASzpNPPqlLTF6PHj28HDlyeHnz5vVOOukk75dffolrO5UqVfLuvvvuwO9nnnmm17p165B1Vq5cafc1efLkwLLzzz/fq1q1qnfw4MGQdYcPH+7lypXL27Rpk/29Tp06dh8HDhyIqTxFihTxevbsGfG57t272+d9u3btsvtT2SZOnBhYXq1aNfs+jh49GvL6yy+/3CtatKi3b9++FPevfZQoUcL+f/r06fa99OrVK8X1Vff3339/4PelS5fa8sycOTPuuo+lrmJZJ/g9yPfffx94H+HHsUqVKl7Hjh1DXt+iRQv7+sOHDweWPf/88/a9Bn++4tlPvPWaWl2FfxZ8GzZssPseOXJkmusknnUjibdssbxfl/MmI87VWM/B9D6n0/vYpVSelI5xsEaNGnkNGjQIlEPbOOWUU5LVb4cOHezf73/++Sfu9xrpPc2aNcsuf+211+I+/2L9rADR0GMBJDB1UavLXDOf5MqVy/Zc6MpnuL1795r+/fubM888MyR9RzOn/PLLL4H1LrnkEnulWlcvlRccyd9//22WLVtmr6rmyZMn5DldsTxy5Ij5/PPPzV9//WXnktdVOXWpp4edO3eGpI3cf//99j21aNHCPq8rkz///LNNN8iRI/TPm8qxY8eOmK58T5s2zaYX1K9f34wYMSLiOpojX3WklIZoYqn7WOoqLfWpq666KqmrkF27dg15Tr0SuhqqNItgSr9QOfV58qke9F5Tqrto+4mnXmP9nLqItazxrpvS59R/KK3sRL/fjDhX4z0Hj9c5nR7HLlJ5Iq130kknmRo1atgeiUh/N/26b968ebL61Xs4ePCg+eyzz9L0XsPLdfXVV9v9KZ0qnvMv1s8KkBoCCyCB6Q++us51A6hnn33W/uF/+umnk62nQd3q8tb87ureV/ChL16lTwV3meu1+gK75pprTM6cOe2XZq1atUK2pVxhPzdfjU+tp4e+COvUqWOf27p1q9myZYv9f7ly5dLt/QanKeiL/YUXXjDNmjULNO61X1Euczh/mbr3o9GXt/LJFWTpyz6lfHd/X6VKlYq6vVjqPpa6Skt9vvjii7axoBSK8DQuNSYlfDxOJP7sYip/vPuJp15j/Zy6iKWsaVk3pc+p/1Cqyol+vxlxrsZ7Dh6vczo9jl2k8kRaT+dSt27dzAMPPGCGDRuWbJsKGmN5D/G+V203fOY/vVeNjwivk9TOv1g/K0BqCCyABKYbK/lfePrS0KC7QYMG2auPPn05vvfee+buu++2V6M0wE9fFvpC/OOPP5J9WSqvWl9K/pem8r6D+YMABw4caK9iqTGkh67U+a+57bbb7Jeb/Pnnn8flvesLVVckP/zwQ5vrLXpv/tW3cP6y8EGM4fRelFP80UcfmVatWpkuXboEvnSD/fbbb/ZntWrVUtxWrHUfS13FW59qLGowdu/evW1DNVzp0qXtz927d6e6Lf9+KJEaPKntJ9Z6jedzmlaxljXeddPiRLzfjDhXXc7B9Dqn0+vYRSpPSutpvEz16tXNzJkzkz2viw86tqm9h3jfq+7TEX6vIh1TjY8pUaJEXOdfrJ8VIDUEFkAWoqtr+oJQkKHudf8Klr4Uwrvg9QUYS6MynK5qaoCpZinRF1BKNNOQ1tOAQqUNHS96bxp0KEo3qVq1qnn33XeTzeCkcmgWFc10E42+kBWcie7Yq6uCGhwZvj0NatVzSitISax1H0tdxVufvXr1soGiGgqR6HNy6qmnBurOp3KpwRJ8bL/88kv7Xvwrl/HsJ9Z6Te/PaSSxljXeddPiRLzfjDhX0+McdD2n0/vYBZcntfUi0cUfpRx+8MEHyepX70GfgQYNGqTpvarHOph6IrSPyy+/PK7zL9bPCpAaAgsgC9EVL/U4aMrAfv362WX+FJZKudCX4549e+yX0ciRI9N8NU8BjPLzW7dubXN+NaWjUj30hagvNF2Nleeee85eFVNqlXpRlFOu8SCaCUW5xC7U+NJ0natXr7bvz6dUBN3RVnnV/jSPqov58+fb2VdSGxMRrFixYnY2nEWLFtl0FVGjWze6UtqYrlJGuwlhPHUfS13FWp+ahWbKlCl2fU1XmZIBAwbY96LPjOpTY3Y0+42Op2abUfqEZod59NFHTfv27W3KXbBY9xNLvR6Pz2lay5rW9xWP4/1+M/JcTes5mB7ndHoeu5TKE2099QZE8vjjj9ty614W6u1Ur7DubaFpnTXOxu8xiOe9KnjSZ0bBhMrw8ccf2/NWAUKHDh3iOv/i+awAUUUd2g0gU88KtWzZsojP33nnnV5SUpK3cOFC+/uff/7ptW/f3itevLhXuHBhr1WrVt7GjRu9c8891842Ek2kWaFkzZo13o033uiVLVvWy507t1exYkWvTZs23qJFi0LW04woWq5ZSfLnz+/VrVvXmzRpknfs2LG4Z4VSOfxHvnz57AwmAwYMSDaLybx587xLLrnEzpSl9TTbyVtvvRX1fUaaVcY3cOBAOyvKF1984T366KPeOeecY2dKCn8PkWaFiqfuY6mr1Nbx66lt27Yh2169enXE4/jEE094pUqVsmXr27ev16lTJ69cuXK2vsqXL2/rsHPnznaGnEjHI5b9xFKv8dRV+Gch0kOz7aS1rPHUn8usUC7nZaznTUacq7Geg+l9TqfHsYulPOHrqa6qV6/uDRs2LDCbU/CsUL7Fixd7l112mVewYEE7E5Rm4gqebSre96pjsHXrVq9du3ZeoUKF7KxROs7+DFPxnn/xfFaAlCTpn+ihBwAgu1AandK8jsd9G04U9STpSq9mwQGyIvVM6POtXkUgMyEVCgAAAICz/5+oHACALED57gCAE48eCwAAAADOGGMBAAAAwBk9FgAAAACcEVgAAAAAcMbg7QR07Ngxs2nTJlOoUCF791YAAADgeNCdKXQTxrJly5ocOaL3SRBYJCAFFRUqVMjoYgAAACCb2LBhgylfvnzUdQgsEpB6KvwDXLhw4YwuDgAAALKoXbt22QvafvszGgKLBOSnPymoILAAAADA8RZL+j2DtwEAAAA4I7AAAAAA4IzAAgAAAIAzAgsAAAAAzggsAAAAADgjsAAAAADgjMACAAAAgDMCCwAAAADOuEFeArv4gXEmZ558GV0MAACAhLR8bM+MLkKWQo8FAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJzlct8EAAAAkLVs2rTJvP/+++avv/4yZ511lmnTpo3Jlev/m84vvPCCWbduXbLXlS9f3tx9990pbvfvv/8277zzjtm8ebMpVaqUueaaa+xrfEePHjVTpkyx67Vr185UqlQp5PXPPvusadKkiTnzzDNNZkOPBQAAABBk3rx5plq1avanGvpPP/20adSokdm/f39gnUKFCpmiRYsGHoULFzbPPPOM+fbbb1Osy6VLl5rTTjvNBiye55n58+ebKlWq2J++7t2726Dl999/N/Xq1TP//vtv4Lm5c+eaV1991VStWjVTHq8kT+8qARw8eNBMnDjRvPfee2bjxo2mZMmS5pxzzjE9evQwlStXNtnJrl27TJEiRUzt24aanHnyZXRxAAAAEtLysT0jLj/jjDNsIPHiiy/a3w8dOmSqV69uG/0PPPBAxNfMmzfPNG3a1AYP9evXj7hOx44dzYYNG8ynn34aWNa8eXMbZHzwwQc2cFHA8ueff5rSpUubFi1amCuuuMLcc889Zu/evebss882M2bMMHXq1DEnut25c+dOGzwlfI+F3lDDhg3NmDFjzA033GCmTZtmBg8ebCO8Zs2a2UgSAAAAcKV25S+//BISHOTJk8fUrVvXNupTMnHiRFOzZs0UgwopXry4OXLkSMgyBS1aLlu2bLH7UlAhp59+uk3Jkv79+9vUqBMZVMQrIQKL3r17m99++818/vnnNrDQQbv44ott/tqqVatMzpw5zcCBA23lR3p06tQpsC31eFx11VV2G4oCFy1aFLKvLl26mJEjRwZ+nzVrlqlRo4ZZvnx5xOe3bdtmateuba6++uqQbQwfPjxku//9739N48aNQ9YJL6eiUQAAAGQctSuVBvXxxx8Hlqkn4auvvjI//fRTxNds3brVjpvo1q1b1G0/9thj5tRTTzWXXnqpue+++2xvRIECBQLtRgUUCjyUnSPan9bXvpUG9fDDD5s33njDPPXUU2bt2rUms8n0g7cPHDhgXn/9ddvt5EdzwfxBNGqU33jjjfb/Q4cOtYGI332VP39++3PChAlm0KBBZtiwYTawWLZsmR0wozw3HWBR11OFChXs/xV0XHfddebll1+2UWr486KARgf92LFjgWVa55RTTknW6xI8wEfraODN/fffH1hWsGDBdKkzAAAApJ2yZFq3bm17CzRw+6OPPjJlypSx7bdIJk+ebHLkyGEvgEej8RI///yz3ZZSnhRU6Hf1VGhZvnz5bLqV0qNq1aplvvvuOzNp0iQbgIwbN84GFgp4GjRoYHtGvv/+e1OuXLlMc6gzfWChrigFF6rcaE4++WT7EA2g0YFSL4BP0V+fPn1ssKEPiqinQQdzxIgRgcDC9+WXX5prr73WfrDat28fcZ8//PCDDTpuv/12s3Dhwrjfm8oZXMZo40v0CA5SAAAAcHyoIa82qAZVKxhQpsm7775rB1RHovZgmzZtIl4ED6YeDQ3eViaL7+abb7YXx1esWGF/V9tTGTaaFUo9GS+99JI577zz7JgPZcio/altqFwKaNS+zSwyfWDh56H5vQ5ptXr1attNpZ6Pfv362UEyeuzYscM28IOtXLnSPP/886ZYsWIhaVTh7r33XnPHHXfYwePhgcX48eND8vB2796d5vfw5JNPmkcffTRNrwUAAED8lJYU3APRq1cvc+GFFyZbT2lKajuOHTs21W0qKHjooYdClqnnQdk5apcmJSXZhy5uiy6AK7DQTFPbt2+3F9v96Wc11jilHpSMkunHWCivTBX866+/Om1HB0I0fZfGTcyePduOvte4jeApvkRRogIGpSYp1SkSRa2KLFN6vkOHDjYXzn9onEha9e3b147E9x+aTQAAAADHx5o1a+wsTL45c+aYJUuW2HERkQZta/rXRo0aJXtOM0SpR8FPmVdaVfj4Xv2ue1KovRtMgcZtt91mU/h1sVu9IX7qVPD4i8wk0/dYqBJ1oHTQNI5C+WtpoQOuwTjr16+33VvRaCqwIUOGmJYtW9rZqFq1ahUywl+j9zU24vHHH7fTb8WS5qQboKRV3rx57QMAAADH3z///GNnYNJYBk3Uo4vSo0aNShY87Nu3z85WOmDAgIjb+eabb+xAa7UZ1YbVfS40o6l6PnSPCl2k1mPmzJnJXqueCk3vqnKIAg/dZkEp/Xrt4sWLY+olOZEyfY+FjB492ua03XrrrXZwi0+5bxrfEMt0s2ro6/Ua9KJB26LXqbdCaUvBlLcm559/vu1puOmmmwI9HqJBNIoYu3btmo7vEgAAAJmBLiyrl0KT9+iCtFLq1agPp3apMks0TiKSiy66yKa06+K2KCDQBENKq1J7Uxky+v2yyy5L9lr1WGjAdjBtSz0YCkyUHuVPS5tZZPoeC3+QtQZTP/jgg6ZixYr25nhKCSpbtqxt+PsHKzUaDHPSSSfZgdoKDDR1mD444VPDBnvkkUfsrFGaO1iDvP0oVtFprPsFAABAYtFsS6lNH6vxDtEGT9etWzcws6hP2S5+L0Q0mh0qEs0YlVklzJ23fZodSdFhiRIlbHAQiQZpK10pfMpX3+HDh83mzZttlKebkATTtGKa6it4VL8GeGvAjAZp63mVIfhu3wpyNFOTPw2t1lHqksoYPHhbXWkKjFJaJ1bceRsAAOD43XkbabvzdsIFFiCwAAAASA8EFukbWCTEGAsAAAAAmRuBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAAACCwAAAAAZjx4LAAAAAM4ILAAAAAA4I7AAAAAA4IzAAgAAAIAzAgsAAAAAzggsAAAAADgjsAAAAADgjMACAAAAgDMCCwAAAADOCCwAAAAAOCOwAAAAAOCMwAIAAACAMwILAAAAAM4ILAAAAAA4I7AAAAAA4IzAAgAAAIAzAgsAAAAAzggsAAAAADgjsAAAAADgjMACAAAAgDMCCwAAAADOCCwAAAAAOCOwAAAAAOCMwAIAAACAMwILAAAAAM4ILAAAAAA4I7AAAAAA4CyX+yaQUZYMu8MULlyYAwAAAIAMR48FAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAWS73TSCjXPzAOJMzTz4OAAAAQBosH9uTektH9FgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHBGYAEAAADAGYEFAAAAAGcEFgAAAACcEVgAAAAAcEZgAQAAAMAZgQUAAAAAZwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAABDkwIEDZuDAgaZq1aqmYMGC5vzzzzcLFiwIqaPGjRubXLlyJXs0btw4xbo8evSoeeSRR+x2CxUqZKpUqWIeeughc/DgwcA6X331laldu7YpXbq0XTfY7t27TbVq1cyqVasy5fHKFc/Ky5cvN+vXr0/x+SZNmtjKBwAAABLVfffdZ2bPnm3efPNNU716dfPOO++Ya665xnzxxRfm7LPPtut89NFHxvO8wGv++ecfU7FiRdOqVasUtzt06FAzevRoM3PmTHPeeeeZ77//3q6v7Tz99NN2nc6dO5vevXvbdnXDhg1toOIHK/369TPt27c3NWvWNAkfWIwZM8bMmjXLvslg27ZtM0uWLDGrV682Z555ZnqXEQAAADgh1MifOnWqeeyxx8yFF15ol3Xp0sW88cYbZvjw4Wby5Ml2Wc6cOUNeN3XqVJMjRw4bGKTk66+/No0aNQoEChdddJG56qqrzLJly+zvmzdvNr/99pvp2rWr3da1115rPvnkE7u+ghr1mnz77bcms4orsBBFSIragn366afm4osvjri+umo2btxoTjvtNNt1E+zzzz83RYsWNaeeeqqN2NQ9VL9+fZM7d+5k2/nxxx/Nhg0bTI0aNUz58uXj3s+WLVuSvaZAgQLmyiuvNN999535/fffI5a/ZMmSNpCKtaxarg+Ngi3VVYUKFSK+Z0W/PvUC/fTTT7YsAAAAyFhqz6lhH0yBhNq8KZk4caJp06aNKV68eIrrtG3b1tx777023alu3bq2/apgQWlXvqSkpMD/VQYFOocPHzbdunUz48ePN/ny5TNZJrCI1b///msrVw129WKo4lSBb731lm3Qiyrx0KFDZt26dTYg+OWXX2yjW11LyisTBQTt2rWzr1fXk6K4m2++2QwaNCiu/ajxHt6YV+Nf+166dKmZO3euXf7DDz/Y/DUFDaLgQIFFLGVVGZo1a2b2799vKlWqZAOMO++80wwbNiywX21HXV/qCvMtXLjQ5tBp2wAAAMg4ati3bNnSjBo1ylxyySW2ffnee++Z+fPnJws2fGpLrl692jz//PNRt92pUyfbXlQ700+jevDBB0337t3t/9Wm1AV09Yo0bdrUvP/+++bll182Tz75pO09KVasmDn33HNtO1btYT99KssP3r711lvt1X0FAvPmzTO//vqrDQKeeOKJkPXUraODtXjxYrNmzRqTP39+079//8DzqjQNoFFDXg1wbU+9FvHup3Xr1ranxX/06NEj8Nztt98eWK4uJzX8/d8ff/zxmMuqIEI9FGvXrjUff/yxDTpGjhxpy+VCA3p27doV8gAAAMDxoQBBmSRq3Gv88AsvvGB69uwZ0psQbMKECXZAttKconnmmWdswKK24c6dO22a0+uvv24effRR+7y2/+qrr9r2pzJwOnToYMqVK2deeeUVG0TcdNNNNjjRuOe3337bDlHI8oGFBq+oAV6nTh3bE6BoS1HeWWedlWxEva7waz056aSTbPeQctjk77//Nh988IG9mq8IzRY4Rw7bjRTvftJDtLJu377dlqFPnz4mT548dpmiUX0op0yZErIdBR7BQY4+HNEoSi1SpEjgEZ5eBQAAgPRTuHBhM27cODvmQWlIulisC7vKWgm3Z88emynTtWvXFAMPny4433HHHXZgtvahoQQaKD5ixIjAOlqmtqL2p2Ditttus88r/V5tRl0QV1tQF80VmGT5VCh/vIIa+RrUHcwfSe8LP0Ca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PsazTlZGYAEAAADAWfYKowAAAAAcFwQWAAAAAJwRWAAAAABwRmABAAAAwBmBBQAAAABnBBYAAAAAnBFYAAAAAHCWy30TAID09OWXX5rff/892fK6dety4zxkiD///NN899139jNYpkyZkOd0s78dO3aY+vXrc3SAbI4eCwDIZMaNG2d69Ohh3nnnncDjxhtvNB988EFGFw3Z0Oeff27vQDxmzBhTq1Yts3z58pC7iLdq1SpDywcg86DHAgAyoerVq5tp06YFfi9atGjE9X788UezZs0aU6pUKXvFOGfOnCHPHzt2zLz11lvJXvef//zHFCxYMPD7119/bdavX28OHTpkfz/99NPNeeedl+x16klRj4poX7p6feGFF5pcuUK/TjZu3GgboCq3rnIH70vbWLlypbn66qvN999/bzZs2GD3Va5cuWTrtGjRIrDM8zzz5ptvmiZNmpiSJUtGXCe4wauArFmzZqZIkSJm9uzZ5uSTTzb16tULrPPtt9+aP/74w7Rs2TJi3Uar33///dcsWLAgxddde+21ZvPmzU51Fcs+8ufPH7Wcfl3GUo6UDB061AwYMMDce++9ZvDgweapp56yx0Eee+wxc8UVV9BbAcAisACATEaN+9QafQoY1Ivx/vvvm4suusg2LAsXLmw+/PBDU7Zs2ZBtdezY0Vx++eW2Mb5//37z3nvvmbVr19rg4eDBg7ZhuHr1anPxxRebPHnymM8++8w0b948YmDx8ccfmzvvvNM25lUGpcfop65qq+Euffv2NS+88IJtvO7cudP89ttvNrjR9v1t9OrVy5xxxhn2d71XBTaTJk0yHTp0CKyjxmxw0HD06FH7XpYsWWIaNmwYcR2fUnO0rgIPBRZ///233baCiapVq9rGvAKU/v37p6l+t27dagMXf19a3rp1a5M7d2677Morr3Suq1j2kTdv3lQ/B7GUIxp9Vu6//377fwVmM2fOtP9XUKiyrlixItVtAMgmPABAptKyZUuvefPmIcuKFCnijRw5MvD7pEmTvIIFC3pr1661v+/bt8+rV6+e17Fjx5DX7dmzx9Of+s8++8z+vmHDBvu7/7oPP/zQS0pK8n7//ffAa9q0aeN17949YtleeeUVr1y5coHfDx065JUsWdJ77bXX7O9Tp071ypcv7/3111+BdUaNGuVVrFjRO3LkSGAbKsOgQYMC6wwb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" alt=""><figcaption>Рисунок 1 – Сравнение качества</figcaption></figure>
+<h2>5. Примеры прогнозов</h2>
+<p>Для первых восьми объектов тестовой выборки приведём истинный класс и ответы обеих моделей. Номер строки соответствует индексу в исходном датасете.</p>
+
+<h3>Фрагмент 5 — Примеры прогнозов</h3>
+<div class="label">Код:</div>
+<pre>examples = pd.DataFrame({&#x27;Истинный класс&#x27;: y_test.map(class_names)})
+for name, predicted in predictions.items():
+    examples[name] = pd.Series(predicted, index=y_test.index).map(class_names)
+
+display(examples.head(8).rename_axis(&#x27;Индекс образца&#x27;))
+
+errors = examples.loc[
+    examples[list(models)].ne(examples[&#x27;Истинный класс&#x27;], axis=&#x27;index&#x27;).any(axis=1)
+]
+if errors.empty:
+    print(&#x27;Обе модели правильно определили классы всех тестовых образцов.&#x27;)
+else:
+    print(&#x27;Образцы, на которых ошиблась хотя бы одна модель:&#x27;)
+    display(errors.rename_axis(&#x27;Индекс образца&#x27;))</pre>
+<div class="label">Результат выполнения:</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Истинный класс</th>
+      <th>Стекинг</th>
+      <th>Персептрон</th>
+    </tr>
+    <tr>
+      <th>Индекс образца</th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>35</th>
+      <td>class_0</td>
+      <td>class_0</td>
+      <td>class_0</td>
+    </tr>
+    <tr>
+      <th>93</th>
+      <td>class_1</td>
+      <td>class_1</td>
+      <td>class_1</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>class_0</td>
+      <td>class_0</td>
+      <td>class_0</td>
+    </tr>
+    <tr>
+      <th>28</th>
+      <td>class_0</td>
+      <td>class_0</td>
+      <td>class_0</td>
+    </tr>
+    <tr>
+      <th>87</th>
+      <td>class_1</td>
+      <td>class_1</td>
+      <td>class_1</td>
+    </tr>
+    <tr>
+      <th>42</th>
+      <td>class_0</td>
+      <td>class_0</td>
+      <td>class_0</td>
+    </tr>
+    <tr>
+      <th>18</th>
+      <td>class_0</td>
+      <td>class_0</td>
+      <td>class_0</td>
+    </tr>
+    <tr>
+      <th>60</th>
+      <td>class_1</td>
+      <td>class_1</td>
+      <td>class_1</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<pre>Образцы, на которых ошиблась хотя бы одна модель:</pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Истинный класс</th>
+      <th>Стекинг</th>
+      <th>Персептрон</th>
+    </tr>
+    <tr>
+      <th>Индекс образца</th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>121</th>
+      <td>class_1</td>
+      <td>class_0</td>
+      <td>class_1</td>
+    </tr>
+    <tr>
+      <th>134</th>
+      <td>class_2</td>
+      <td>class_2</td>
+      <td>class_1</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h1>3 Выводы</h1>
+<p>Сравним модели на тех же 45 тестовых объектах, что и в лабораторной № 5. На такой выборке один ошибочный ответ меняет accuracy примерно на 2,22 процентного пункта. Вывод об устойчивом различии качества требует проверки на дополнительных разбиениях.</p>
+
+<div class="label">Код:</div>
+<pre>for name, score in accuracy.items():
+    correct = scores.loc[name, &#x27;Верных ответов&#x27;]
+    print(f&#x27;{name}: {score:.2%} ({correct} из {len(y_test)}).&#x27;)
+
+gap = abs(accuracy[&#x27;Стекинг&#x27;] - accuracy[&#x27;Персептрон&#x27;])
+if gap == 0:
+    print(&#x27;На этой тестовой выборке доли верных ответов совпали.&#x27;)
+else:
+    print(f&#x27;{accuracy.idxmax()} показал более высокую точность на {gap * 100:.2f} п. п.&#x27;)
+
+print(&#x27;В лабораторной № 5 на этом разбиении бэггинг и случайный лес получили 100%.&#x27;)</pre>
+<div class="label">Результат выполнения:</div>
+<pre>Стекинг: 97.78% (44 из 45).
+Персептрон: 97.78% (44 из 45).
+На этой тестовой выборке доли верных ответов совпали.
+В лабораторной № 5 на этом разбиении бэггинг и случайный лес получили 100%.</pre></main></body></html>
