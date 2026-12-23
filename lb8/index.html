@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Классификация Wine</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f0f3f5; color: #172738; font: 16px/1.5 system-ui, sans-serif }
+    main { max-width: 1000px; margin: auto; padding: 44px 24px }
+    h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; margin: 0 0 14px }
+    p { margin: 0 0 12px }
+    .sample { color: #44566a }
+    form, .results { background: white; border: 1px solid #d5dee6; padding: 22px;
+                     border-radius: 12px; margin-top: 20px }
+    fieldset { border: 0; padding: 0; margin: 0 0 18px }
+    legend { margin-bottom: 6px; font-weight: 650 }
+    fieldset label { display: inline-block; margin: 4px 20px 4px 0 }
+    .parameters, .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px }
+    input[type=number] { display: block; width: 100%; padding: 8px; margin-top: 4px;
+                         border: 1px solid #9cadbd; border-radius: 5px; font: inherit }
+    button { margin-top: 18px; padding: 9px 18px; border: 0; border-radius: 6px;
+             color: white; background: #174e67; font: inherit; font-weight: 650; cursor: pointer }
+    h2 { margin: 0 0 10px; font-size: 23px }
+    table { border-collapse: collapse; width: 100%; text-align: left; font-size: 15px }
+    th, td { padding: 7px; border-bottom: 1px solid #e0e7ed }
+    .plots img { display: block; max-width: 100%; margin: auto }
+    .error { color: #942734; margin-top: 12px }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Классификация образцов вина</h1>
+    <p>Определение одного из трёх классов Wine по 13 химическим характеристикам.</p>
+    <p class="sample">Обучающая выборка — {{ train_count }}, тестовая — {{ test_count }}.</p>
+    <form method="post">
+      <fieldset>
+        <legend>Модели</legend>
+        {% for key, name in model_names.items() %}
+          <label><input type="checkbox" name="models" value="{{ key }}"
+                        {% if key in selected %}checked{% end %}> {{ name }}</label>
+        {% end %}
+      </fieldset>
+      <div class="parameters">
+        <label>Максимальная глубина дерева решений
+          <input type="number" name="depth" min="1" max="15" value="{{ depth }}" required>
+        </label>
+        <label>Число деревьев в случайном лесу
+          <input type="number" name="trees" min="10" max="200" value="{{ trees }}" required>
+        </label>
+      </div>
+      <button type="submit">Обучить</button>
+      {% if error %}<p role="alert" class="error">{{ error }}</p>{% end %}
+    </form>
+    {% if results %}
+      <section class="results">
+        <h2>Результаты на тестовой выборке</h2>
+        <table>
+          <thead><tr><th>Модель</th><th>Параметр</th><th>Верных ответов</th><th>Accuracy</th></tr></thead>
+          <tbody>
+            {% for result in results %}
+              <tr><td>{{ result["name"] }}</td><td>{{ result["parameter"] }}</td>
+                <td>{{ result["correct"] }}</td><td>{{ result["accuracy"] }}</td></tr>
+            {% end %}
+          </tbody>
+        </table>
+        <div class="plots">
+          {% for result in results %}
+            <img src="data:image/png;base64,{{ result['image'] }}"
+                 alt="Матрица ошибок · {{ result['name'] }}">
+          {% end %}
+        </div>
+      </section>
+    {% end %}
+  </main>
+</body>
+</html>
