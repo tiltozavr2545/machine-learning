@@ -1,0 +1,850 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Отчёт по лабораторной работе № 2</title><meta name="author" content="Русаков Тимофей Артемович"><style>
+@page {
+  size: A4;
+  margin: 20mm 15mm 19mm 30mm;
+  @bottom-center { content: counter(page); font: 10pt "Times New Roman"; }
+}
+@page :first { @bottom-center { content: none; } }
+* { box-sizing: border-box; }
+body { margin: 0; color: black; font: 14pt/1.49 "Times New Roman", serif; }
+.cover { position: relative; height: 257mm; text-align: center; break-after: page; font: 12pt/14pt "Times New Roman", serif; }
+.cover > div { position: absolute; }
+.institution { top: 0; width: 100%; font-weight: bold; }
+.department { top: 56mm; left: 0; text-align: left; font-weight: bold; line-height: 21pt; }
+.title { top: 100mm; width: 100%; font: bold 14pt/29pt "Times New Roman", serif; }
+.signature { top: 193mm; left: 82.5mm; text-align: left; line-height: 24pt; white-space: nowrap; }
+.city { bottom: 1mm; left: -15mm; width: 100%; }
+h1, h2, h3, h4 { line-height: 1.24; break-after: avoid; margin: 11pt 0 5pt; }
+h1, h2 { font-size: 14pt; }
+h3, h4 { font-size: 13pt; }
+p { margin: 4pt 0 6pt; orphans: 2; widows: 2; }
+main p { text-indent: 12pt; }
+main p:has(> a:only-child) { text-indent: 0; font-size: 12pt; }
+a { color: #23395e; overflow-wrap: anywhere; }
+ul, ol { margin: 3pt 0 7pt; padding-left: 24pt; }
+li p { text-indent: 0; }
+.label { font: bold 11pt/1.3 "Times New Roman", serif; margin: 7pt 0 3pt; break-after: avoid; }
+pre { margin: 0 0 6pt; padding: 5pt 7pt; background: #f3f4f6; border-left: 1pt solid #d5d9de; font: 9.5pt/12pt "Courier New", monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+code { font-family: "Courier New", monospace; font-size: 0.85em; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; line-height: 1.2; margin: 4pt 0 8pt; }
+table.wide { font-size: 8pt; }
+th, td { padding: 3pt; border: 0.5pt solid #c8c8c8; overflow-wrap: anywhere; }
+th { background: #f0f1f3; }
+tr { break-inside: avoid; }
+figure { margin: 7pt 0; text-align: center; break-inside: avoid; }
+figure img { display: block; max-width: 100%; max-height: 212mm; margin: auto; }
+figcaption { font-size: 12pt; margin-top: 5pt; }
+@media screen { body { max-width: 165mm; margin: auto; padding: 20mm 0; } }
+
+@media print { body { print-color-adjust: exact; } }
+</style><body>
+<section class="cover">
+<div class="institution">Министерство образования и науки Российской Федерации<br>
+Федеральное государственное бюджетное образовательное<br>
+учреждение высшего образования<br>
+«Московский государственный технический университет<br>
+имени Н. Э. Баумана<br>
+(национальный исследовательский университет)»<br>
+(МГТУ им. Н. Э. Баумана)</div>
+<div class="department">Факультет «Информатика и системы управления» (ИУ)<br>
+Кафедра «Информационные системы и телекоммуникации» (ИУ3)</div>
+<div class="title">Отчёт<br>по лабораторной работе № 2<br>
+по курсу «Технологии машинного обучения»</div>
+<div class="signature">Выполнил: Русаков Тимофей Артемович<br>Группа: ИУ3С-51Б<br>
+Проверил: Ю. Е. Гапанюк</div>
+<div class="city">Москва, 2026 г.</div>
+</section>
+<main><h1>1 Описание задания</h1>
+<p><strong>Тема работы.</strong> Обработка пропусков в данных, кодирование категориальных признаков и масштабирование данных</p>
+
+<p>Изучить методы предварительной обработки данных. На наборе данных с пропусками и категориальными признаками заполнить пропуски, преобразовать категории в числа и сравнить два способа масштабирования.</p>
+<p><a href="https://github.com/ugapanyuk/courses_current/wiki/LAB_TMO__MISSING">Методические указания</a></p>
+
+<h1>2 Текст программы и результаты выполнения</h1>
+<h2>1. Загрузка и исследование данных</h2>
+<p>Каждая строка набора Titanic описывает одного пассажира. Используем возраст <code>age</code>, стоимость билета <code>fare</code>, порт посадки <code>embarked</code>, пол <code>sex</code> и класс билета <code>class</code>. Переменная <code>survived</code> обозначает, выжил ли пассажир.</p>
+<p><a href="https://github.com/mwaskom/seaborn-data/blob/master/titanic.csv">Источник данных — seaborn-data</a></p>
+
+<h3>Фрагмент 1 — Загрузка и исследование данных</h3>
+<div class="label">Код:</div>
+<pre>import numpy as np
+import pandas as pd
+from IPython.display import display
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder, StandardScaler
+
+data = pd.read_csv(&quot;titanic.csv&quot;)
+numeric = [&quot;age&quot;, &quot;fare&quot;]
+nominal = [&quot;sex&quot;, &quot;embarked&quot;]
+ordinal = [&quot;class&quot;]
+features = data[numeric + nominal + ordinal]
+target = data[&quot;survived&quot;]
+
+print(f&quot;Пассажиров: {len(features)}. Выбранных признаков: {features.shape[1]}.&quot;)
+display(features.head())
+display(pd.DataFrame({
+    &quot;Пропуски&quot;: features.isna().sum(),
+    &quot;Доля, %&quot;: (features.isna().mean() * 100).round(2),
+}))</pre>
+<div class="label">Результат выполнения:</div>
+<pre>Пассажиров: 891. Выбранных признаков: 5.</pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>age</th>
+      <th>fare</th>
+      <th>sex</th>
+      <th>embarked</th>
+      <th>class</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>22.0</td>
+      <td>7.2500</td>
+      <td>male</td>
+      <td>S</td>
+      <td>Third</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>38.0</td>
+      <td>71.2833</td>
+      <td>female</td>
+      <td>C</td>
+      <td>First</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>26.0</td>
+      <td>7.9250</td>
+      <td>female</td>
+      <td>S</td>
+      <td>Third</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>35.0</td>
+      <td>53.1000</td>
+      <td>female</td>
+      <td>S</td>
+      <td>First</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>35.0</td>
+      <td>8.0500</td>
+      <td>male</td>
+      <td>S</td>
+      <td>Third</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Пропуски</th>
+      <th>Доля, %</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>age</th>
+      <td>177</td>
+      <td>19.87</td>
+    </tr>
+    <tr>
+      <th>fare</th>
+      <td>0</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>sex</th>
+      <td>0</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>embarked</th>
+      <td>2</td>
+      <td>0.22</td>
+    </tr>
+    <tr>
+      <th>class</th>
+      <td>0</td>
+      <td>0.00</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2>2. Обработка пропусков</h2>
+<p>Делим данные на обучающую и тестовую выборки в пропорции 80/20 с сохранением долей выживших и погибших. Возраст заполняем медианой, устойчивой к крайним значениям, а порт посадки — модой. Параметры каждого преобразования определяем по обучающей выборке и применяем к обеим выборкам.</p>
+
+<h3>Фрагмент 2 — Обработка пропусков</h3>
+<div class="label">Код:</div>
+<pre>train, test = train_test_split(
+    features, test_size=0.2, random_state=42, stratify=target
+)
+
+numeric_imputer = SimpleImputer(strategy=&quot;median&quot;)
+category_imputer = SimpleImputer(strategy=&quot;most_frequent&quot;)
+numeric_imputer.fit(train[numeric])
+category_imputer.fit(train[nominal + ordinal])
+
+train_filled, test_filled = train.copy(), test.copy()
+for frame in (train_filled, test_filled):
+    frame[numeric] = numeric_imputer.transform(frame[numeric])
+    frame[nominal + ordinal] = category_imputer.transform(frame[nominal + ordinal])
+
+display(pd.concat({
+    &quot;Обучение до&quot;: train.isna().sum(),
+    &quot;Обучение после&quot;: train_filled.isna().sum(),
+    &quot;Тест до&quot;: test.isna().sum(),
+    &quot;Тест после&quot;: test_filled.isna().sum(),
+}, axis=1))
+print(f&quot;Медиана возраста: {numeric_imputer.statistics_[0]:g}&quot;)
+print(f&quot;Мода порта посадки: {category_imputer.statistics_[1]}&quot;)
+
+filled = pd.concat([train_filled, test_filled])
+examples = features.index[features[&quot;age&quot;].isna()][:3].union(
+    features.index[features[&quot;embarked&quot;].isna()]
+)
+display(pd.concat(
+    {&quot;До заполнения&quot;: features.loc[examples], &quot;После&quot;: filled.loc[examples]}, axis=1
+))
+assert not filled.isna().any().any()</pre>
+<div class="label">Результат выполнения:</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Обучение до</th>
+      <th>Обучение после</th>
+      <th>Тест до</th>
+      <th>Тест после</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>age</th>
+      <td>137</td>
+      <td>0</td>
+      <td>40</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>fare</th>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>sex</th>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>embarked</th>
+      <td>2</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>class</th>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<pre>Медиана возраста: 28.5
+Мода порта посадки: S</pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead tr th {
+        text-align: left;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr>
+      <th></th>
+      <th colspan="5" halign="left">До заполнения</th>
+      <th colspan="5" halign="left">После</th>
+    </tr>
+    <tr>
+      <th></th>
+      <th>age</th>
+      <th>fare</th>
+      <th>sex</th>
+      <th>embarked</th>
+      <th>class</th>
+      <th>age</th>
+      <th>fare</th>
+      <th>sex</th>
+      <th>embarked</th>
+      <th>class</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>5</th>
+      <td>NaN</td>
+      <td>8.4583</td>
+      <td>male</td>
+      <td>Q</td>
+      <td>Third</td>
+      <td>28.5</td>
+      <td>8.4583</td>
+      <td>male</td>
+      <td>Q</td>
+      <td>Third</td>
+    </tr>
+    <tr>
+      <th>17</th>
+      <td>NaN</td>
+      <td>13.0000</td>
+      <td>male</td>
+      <td>S</td>
+      <td>Second</td>
+      <td>28.5</td>
+      <td>13.0000</td>
+      <td>male</td>
+      <td>S</td>
+      <td>Second</td>
+    </tr>
+    <tr>
+      <th>19</th>
+      <td>NaN</td>
+      <td>7.2250</td>
+      <td>female</td>
+      <td>C</td>
+      <td>Third</td>
+      <td>28.5</td>
+      <td>7.2250</td>
+      <td>female</td>
+      <td>C</td>
+      <td>Third</td>
+    </tr>
+    <tr>
+      <th>61</th>
+      <td>38.0</td>
+      <td>80.0000</td>
+      <td>female</td>
+      <td>NaN</td>
+      <td>First</td>
+      <td>38.0</td>
+      <td>80.0000</td>
+      <td>female</td>
+      <td>S</td>
+      <td>First</td>
+    </tr>
+    <tr>
+      <th>829</th>
+      <td>62.0</td>
+      <td>80.0000</td>
+      <td>female</td>
+      <td>NaN</td>
+      <td>First</td>
+      <td>62.0</td>
+      <td>80.0000</td>
+      <td>female</td>
+      <td>S</td>
+      <td>First</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2>3. Кодирование категориальных признаков</h2>
+<p>Для пола и порта посадки используем one-hot кодирование. Каждой категории соответствует отдельный столбец со значением 0 или 1. Для неизвестной категории соответствующая группа столбцов заполняется нулями. Класс билета имеет естественный порядок, поэтому используем порядковые коды от первого класса к третьему.</p>
+
+<h3>Фрагмент 3 — Кодирование категориальных признаков</h3>
+<div class="label">Код:</div>
+<pre>one_hot = OneHotEncoder(handle_unknown=&quot;ignore&quot;, sparse_output=False, dtype=int)
+one_hot.fit(train_filled[nominal])
+
+class_order = [&quot;First&quot;, &quot;Second&quot;, &quot;Third&quot;]
+class_encoder = OrdinalEncoder(categories=[class_order], dtype=int)
+class_encoder.fit(train_filled[ordinal])
+
+def encode_categories(frame):
+    nominal_codes = pd.DataFrame(
+        one_hot.transform(frame[nominal]),
+        columns=one_hot.get_feature_names_out(nominal),
+        index=frame.index,
+    )
+    class_codes = pd.DataFrame(
+        class_encoder.transform(frame[ordinal]),
+        columns=[&quot;class_code&quot;],
+        index=frame.index,
+    )
+    return nominal_codes.join(class_codes)
+
+train_encoded = encode_categories(train_filled)
+test_encoded = encode_categories(test_filled)
+display(pd.DataFrame({&quot;Класс билета&quot;: class_order, &quot;Код&quot;: range(len(class_order))}))
+display(test_filled[nominal + ordinal].join(test_encoded).head())</pre>
+<div class="label">Результат выполнения:</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Класс билета</th>
+      <th>Код</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>First</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>Second</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>Third</td>
+      <td>2</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table class="wide">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>sex</th>
+      <th>embarked</th>
+      <th>class</th>
+      <th>sex_female</th>
+      <th>sex_male</th>
+      <th>embarked_C</th>
+      <th>embarked_Q</th>
+      <th>embarked_S</th>
+      <th>class_code</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>565</th>
+      <td>male</td>
+      <td>S</td>
+      <td>Third</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>160</th>
+      <td>male</td>
+      <td>S</td>
+      <td>Third</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>553</th>
+      <td>male</td>
+      <td>C</td>
+      <td>Third</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>860</th>
+      <td>male</td>
+      <td>S</td>
+      <td>Third</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>241</th>
+      <td>female</td>
+      <td>Q</td>
+      <td>Third</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>2</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2>4. Масштабирование числовых признаков</h2>
+<p><code>StandardScaler</code> вычитает среднее и делит на стандартное отклонение. На обучающих данных это даёт среднее около 0 и стандартное отклонение 1. <code>MinMaxScaler</code> вычитает минимум и делит на размах обучающей выборки. На ней он переводит значения в диапазон от 0 до 1. Тестовые значения за пределами обучающего диапазона могут выйти за пределы этого интервала.</p>
+
+<h3>Фрагмент 4 — Масштабирование числовых признаков</h3>
+<div class="label">Код:</div>
+<pre>standard = StandardScaler().fit(train_filled[numeric])
+minmax = MinMaxScaler().fit(train_filled[numeric])
+
+def scale_numeric(scaler, frame):
+    return pd.DataFrame(
+        scaler.transform(frame[numeric]), index=frame.index, columns=numeric
+    )
+
+train_standard = scale_numeric(standard, train_filled)
+test_standard = scale_numeric(standard, test_filled)
+train_minmax = scale_numeric(minmax, train_filled)
+test_minmax = scale_numeric(minmax, test_filled)
+
+display(pd.concat({
+    &quot;После заполнения&quot;: test_filled[numeric],
+    &quot;Стандартизация&quot;: test_standard,
+    &quot;MinMax&quot;: test_minmax,
+}, axis=1).head().round(4))
+
+display(pd.DataFrame({
+    &quot;StandardScaler: среднее&quot;: train_standard.mean(),
+    &quot;StandardScaler: стандартное отклонение&quot;: train_standard.std(ddof=0),
+    &quot;MinMaxScaler: минимум&quot;: train_minmax.min(),
+    &quot;MinMaxScaler: максимум&quot;: train_minmax.max(),
+}).round(6))
+
+np.testing.assert_allclose(train_standard.mean(), 0, atol=1e-10)
+np.testing.assert_allclose(train_standard.std(ddof=0), 1)
+np.testing.assert_allclose(train_minmax.min(), 0, atol=1e-10)
+np.testing.assert_allclose(train_minmax.max(), 1)</pre>
+<div class="label">Результат выполнения:</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead tr th {
+        text-align: left;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr>
+      <th></th>
+      <th colspan="2" halign="left">После заполнения</th>
+      <th colspan="2" halign="left">Стандартизация</th>
+      <th colspan="2" halign="left">MinMax</th>
+    </tr>
+    <tr>
+      <th></th>
+      <th>age</th>
+      <th>fare</th>
+      <th>age</th>
+      <th>fare</th>
+      <th>age</th>
+      <th>fare</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>565</th>
+      <td>24.0</td>
+      <td>24.1500</td>
+      <td>-0.4269</td>
+      <td>-0.1597</td>
+      <td>0.2963</td>
+      <td>0.0471</td>
+    </tr>
+    <tr>
+      <th>160</th>
+      <td>44.0</td>
+      <td>16.1000</td>
+      <td>1.1097</td>
+      <td>-0.3273</td>
+      <td>0.5476</td>
+      <td>0.0314</td>
+    </tr>
+    <tr>
+      <th>553</th>
+      <td>22.0</td>
+      <td>7.2250</td>
+      <td>-0.5805</td>
+      <td>-0.5121</td>
+      <td>0.2712</td>
+      <td>0.0141</td>
+    </tr>
+    <tr>
+      <th>860</th>
+      <td>41.0</td>
+      <td>14.1083</td>
+      <td>0.8792</td>
+      <td>-0.3688</td>
+      <td>0.5099</td>
+      <td>0.0275</td>
+    </tr>
+    <tr>
+      <th>241</th>
+      <td>28.5</td>
+      <td>15.5000</td>
+      <td>-0.0811</td>
+      <td>-0.3398</td>
+      <td>0.3529</td>
+      <td>0.0303</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>StandardScaler: среднее</th>
+      <th>StandardScaler: стандартное отклонение</th>
+      <th>MinMaxScaler: минимум</th>
+      <th>MinMaxScaler: максимум</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>age</th>
+      <td>0.0</td>
+      <td>1.0</td>
+      <td>0.0</td>
+      <td>1.0</td>
+    </tr>
+    <tr>
+      <th>fare</th>
+      <td>-0.0</td>
+      <td>1.0</td>
+      <td>0.0</td>
+      <td>1.0</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2>5. Результат</h2>
+<p>Собираем признаки в итоговые таблицы на примере стандартизации.</p>
+
+<h3>Фрагмент 5 — Результат</h3>
+<div class="label">Код:</div>
+<pre>train_ready = train_standard.join(train_encoded)
+test_ready = test_standard.join(test_encoded)
+
+assert train_ready.columns.equals(test_ready.columns)
+assert train_ready.index.equals(train.index)
+assert test_ready.index.equals(test.index)
+assert np.isfinite(train_ready.to_numpy()).all()
+assert np.isfinite(test_ready.to_numpy()).all()
+
+print(&quot;Обучающая выборка:&quot;, train_ready.shape)
+print(&quot;Тестовая выборка:&quot;, test_ready.shape)
+display(test_ready.head().round(4))</pre>
+<div class="label">Результат выполнения:</div>
+<pre>Обучающая выборка: (712, 8)
+Тестовая выборка: (179, 8)</pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>age</th>
+      <th>fare</th>
+      <th>sex_female</th>
+      <th>sex_male</th>
+      <th>embarked_C</th>
+      <th>embarked_Q</th>
+      <th>embarked_S</th>
+      <th>class_code</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>565</th>
+      <td>-0.4269</td>
+      <td>-0.1597</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>160</th>
+      <td>1.1097</td>
+      <td>-0.3273</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>553</th>
+      <td>-0.5805</td>
+      <td>-0.5121</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>860</th>
+      <td>0.8792</td>
+      <td>-0.3688</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>241</th>
+      <td>-0.0811</td>
+      <td>-0.3398</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>2</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h1>3 Выводы</h1>
+<p>В исходном наборе было 177 пропусков в возрасте и 2 в порте посадки. После заполнения медианой и модой сохранились все 891 наблюдение. One-hot кодирование преобразовало пол и порт посадки в бинарные признаки, а порядковое кодирование представило класс билета одним числовым столбцом. На обучающей выборке проверены свойства обоих способов масштабирования. Итоговые выборки содержат по восемь числовых признаков без пропусков.</p>
+</main></body></html>
